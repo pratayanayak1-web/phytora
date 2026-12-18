@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Phytora uses AI and molecular docking to screen plant-derived compounds against antibiotic-resistant bacteria, delivering explainable, ranked drug leads for wet-lab testing.">
+<meta property="og:title" content="Phytora">
+<meta property="og:description" content="AI-driven discovery of plant-derived drugs against resistant infections.">
+<meta name="theme-color" content="#06110d">
+<title>Phytora</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a glowing molecule-and-leaf hero over a dot grid, then soft cards on alternating tonal bands, with the ranking demo as the centrepiece. */
+:root{
+  --bg:#06110d; --band:#0a1914; --surface:#0f221b; --line:#1d3a2c; --fg:#e6f3ec; --muted:#93ada1;
+  --accent:#3ecf9c; --accent2:#9af0d0; --accent-ink:#03130c; --gold:#e8b84a;
+  --glow:rgba(62,207,156,.20); --glow2:rgba(232,184,74,.09); --dot:#16302400;
+  --dotc:rgba(62,207,156,.16); --shadow:0 18px 50px rgba(0,0,0,.45);
+  --display:"Bricolage Grotesque","Helvetica Neue",Arial,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#f1f7f3; --band:#e6f0ea; --surface:#ffffff; --line:#c6dccf; --fg:#0b2318; --muted:#4a665a;
+    --accent:#0c8a62; --accent2:#13a67a; --accent-ink:#ffffff; --gold:#a06c00;
+    --glow:rgba(12,138,98,.16); --glow2:rgba(160,108,0,.08); --dotc:rgba(12,138,98,.18); --shadow:0 14px 40px rgba(20,70,50,.14); color-scheme:light;
+  }
+}
+:root[data-theme="light"]{
+  --bg:#f1f7f3; --band:#e6f0ea; --surface:#ffffff; --line:#c6dccf; --fg:#0b2318; --muted:#4a665a;
+  --accent:#0c8a62; --accent2:#13a67a; --accent-ink:#ffffff; --gold:#a06c00;
+  --glow:rgba(12,138,98,.16); --glow2:rgba(160,108,0,.08); --dotc:rgba(12,138,98,.18); --shadow:0 14px 40px rgba(20,70,50,.14); color-scheme:light;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.6}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
+.w{max-width:1080px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+section{padding-block:76px}
+section.band{background:var(--band)}
+h1,h2,h3{font-family:var(--display);line-height:1.08;margin:0;text-wrap:balance;letter-spacing:-.015em}
+h1{font-size:clamp(2.4rem,5.4vw,3.9rem);font-weight:700}
+h2{font-size:clamp(1.9rem,4.6vw,2.8rem);font-weight:700;margin-bottom:16px}
+h3{font-size:1.18rem;font-weight:500}
+p{margin:0 0 14px;max-width:65ch}
+.label{font-family:var(--mono);font-size:.74rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:16px;display:flex;align-items:center;gap:10px}
+.label::before{content:"";width:28px;height:2px;background:linear-gradient(90deg,var(--accent),var(--gold));border-radius:2px}
+.muted{color:var(--muted)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.grad{background:linear-gradient(95deg,var(--accent2),var(--accent) 45%,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+a{color:var(--fg);text-decoration-color:var(--line);text-underline-offset:4px}
+a:hover{text-decoration-color:var(--accent)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+nav{display:flex;justify-content:space-between;align-items:center;padding-block:14px;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:9px;font-family:var(--display);font-weight:700;font-size:1.3rem}
+.brand svg{width:26px;height:26px}
+nav .links{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:.88rem}
+nav .links a{text-decoration:none;color:var(--muted)}
+nav .links a:hover{color:var(--fg)}
+
+.hero{position:relative;overflow:hidden;padding-block:64px 84px;
+  background:radial-gradient(55% 65% at 82% 28%,var(--glow),transparent 70%),radial-gradient(40% 50% at 6% 0%,var(--glow2),transparent 70%)}
+.hero::before{content:"";position:absolute;inset:0;background-image:radial-gradient(var(--dotc) 1.2px,transparent 1.2px);background-size:26px 26px;-webkit-mask-image:linear-gradient(180deg,#000,transparent 85%);mask-image:linear-gradient(180deg,#000,transparent 85%)}
+.herogrid{position:relative;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:36px;align-items:center}
+.hero p.lead{font-size:1.2rem;color:var(--muted);margin-top:22px}
+.tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:26px}
+.tag{font-family:var(--mono);font-size:.76rem;border:1px solid var(--line);padding:6px 11px;border-radius:99px;color:var(--muted);background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.btns{display:flex;gap:12px;flex-wrap:wrap;margin-top:30px}
+.btn{display:inline-block;background:linear-gradient(135deg,var(--accent2),var(--accent));color:var(--accent-ink);font:600 .95rem var(--body);padding:12px 20px;border:0;border-radius:8px;cursor:pointer;text-decoration:none;box-shadow:0 8px 24px var(--glow);transition:transform .15s}
+.btn:hover{transform:translateY(-2px)}
+.btn.ghost{background:transparent;color:var(--fg);border:1px solid var(--line);box-shadow:none}
+.art{position:relative;width:100%;max-width:420px;margin-inline:auto}
+.art svg{width:100%;height:auto;display:block;overflow:visible}
+.float{animation:drift 9s ease-in-out infinite}
+.pulse{animation:pulse 3.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.pulse.d2{animation-delay:.8s}.pulse.d3{animation-delay:1.6s}.pulse.d4{animation-delay:2.4s}
+@keyframes drift{50%{transform:translateY(-10px)}}
+@keyframes pulse{50%{transform:scale(1.35);opacity:.75}}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px;margin:30px 0 18px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:24px 22px;position:relative;overflow:hidden;transition:transform .2s,border-color .2s}
+.stat:hover{transform:translateY(-3px);border-color:var(--accent)}
+.stat::after{content:"";position:absolute;right:-40px;top:-40px;width:120px;height:120px;border-radius:50%;background:radial-gradient(var(--glow),transparent 70%)}
+.stat .n{font-family:var(--display);font-size:clamp(2.7rem,7vw,3.8rem);font-weight:700;line-height:1;background:linear-gradient(95deg,var(--accent2),var(--accent));-webkit-background-clip:text;background-clip:text;color:transparent}
+.stat p{margin:10px 0 0;color:var(--muted)}
+.src{font-family:var(--mono);font-size:.75rem;color:var(--muted);max-width:none}
+.gr{margin-top:16px;display:grid;gap:6px}
+.gr div{display:grid;grid-template-columns:36px minmax(0,1fr);gap:8px;align-items:center;font-family:var(--mono);font-size:.7rem;color:var(--muted)}
+.gr .b{height:7px;border-radius:4px;background:var(--line);overflow:hidden}
+.gr .b i{display:block;height:100%;border-radius:4px;background:var(--accent)}
+.gr .b i.hi{background:var(--gold)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px;margin-top:22px}
+.cols > *{min-width:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px;transition:transform .2s,border-color .2s}
+.card:hover{transform:translateY(-3px);border-color:var(--accent)}
+.card h3{margin-bottom:8px}
+.card p{margin:0;color:var(--muted)}
+.ico{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:var(--glow);color:var(--accent);margin-bottom:14px}
+.ico svg{width:20px;height:20px}
+
+.demo{background:linear-gradient(var(--surface),var(--surface)) padding-box,linear-gradient(140deg,var(--accent),transparent 40%,var(--gold)) border-box;border:1px solid transparent;border-radius:18px;padding:26px;margin-top:30px;box-shadow:var(--shadow)}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.step{display:flex;align-items:center;gap:8px;font:500 .84rem var(--body);background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:6px 14px 6px 7px;cursor:pointer;transition:all .2s}
+.step b{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--line);color:var(--fg);font:500 .75rem var(--mono)}
+.step:hover{border-color:var(--accent);color:var(--fg)}
+.step[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.step[aria-selected="true"] b{background:var(--accent-ink);color:var(--accent)}
+.stepinfo{min-height:5.2em;margin-bottom:24px;padding:14px 16px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
+.stepinfo h3{margin-bottom:4px}
+.stepinfo p{color:var(--muted);margin:0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:34px}
+@media (max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}.herogrid{grid-template-columns:minmax(0,1fr)}.art{max-width:300px}}
+.ctrl{margin-bottom:18px}
+.ctrl label{display:flex;justify-content:space-between;font-size:.9rem;margin-bottom:5px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.rows{display:flex;flex-direction:column;gap:9px}
+.row{border:1px solid var(--line);border-radius:10px;background:var(--bg);overflow:hidden;transition:border-color .2s}
+.row:hover{border-color:var(--accent)}
+.row button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:30px minmax(92px,1.1fr) minmax(0,2fr) 46px;gap:10px;align-items:center;width:100%;padding:12px 14px;cursor:pointer}
+.row button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.rk{font-family:var(--mono);color:var(--muted);font-size:.85rem}
+.nm{font-weight:500;overflow-wrap:anywhere}
+.bar{height:9px;background:var(--line);border-radius:5px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:5px;transition:width .35s ease}
+.row.lead .bar i{background:linear-gradient(90deg,var(--gold),#f4d57f)}
+.sc{font-family:var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+.why{padding:2px 14px 14px 54px;font-size:.88rem;color:var(--muted)}
+.why[hidden]{display:none!important}
+.why div{display:grid;grid-template-columns:110px minmax(0,1fr) 40px;gap:8px;align-items:center;margin-top:6px}
+.why .bar{height:5px}
+.note{font-size:.8rem;color:var(--muted);margin:18px 0 0;border-left:2px solid var(--gold);padding-left:10px;max-width:none}
+
+.stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;margin-top:26px;counter-reset:s}
+.stage{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px;position:relative}
+.stage.now{border-color:var(--gold);box-shadow:0 0 0 4px var(--glow2)}
+.stage .when{display:inline-block;font-family:var(--mono);font-size:.72rem;letter-spacing:.12em;color:var(--accent-ink);background:var(--accent);padding:3px 9px;border-radius:99px;margin-bottom:12px}
+.stage.now .when{background:var(--gold)}
+.stage p{margin:8px 0 0;color:var(--muted)}
+.flow{margin-top:22px;color:var(--muted);font-family:var(--display);font-size:1.15rem;max-width:none}
+.flow b{color:var(--fg);font-weight:500}
+.road{list-style:none;padding:0;margin:30px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:22px}
+.road li{position:relative;border-top:2px solid var(--line);padding-top:22px}
+.road li::before{content:"";position:absolute;top:-8px;left:0;width:14px;height:14px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 5px var(--glow)}
+.road li:last-child::before{background:var(--gold)}
+.road .m{font-family:var(--mono);color:var(--accent);font-size:.82rem}
+.road h3{margin:4px 0 6px}
+.road p{color:var(--muted);margin:0}
+.founder{display:grid;grid-template-columns:auto minmax(0,1fr);gap:24px;align-items:center}
+.avatar{width:88px;height:88px;border-radius:50%;display:grid;place-items:center;font:700 2rem var(--display);color:var(--accent-ink);background:linear-gradient(135deg,var(--accent2),var(--gold));box-shadow:0 0 0 6px var(--glow)}
+.ask{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:18px}
+.ask div{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--surface);display:flex;gap:10px;align-items:center}
+.ask svg{flex:none;width:18px;height:18px;color:var(--accent)}
+.chip{position:absolute;z-index:2;display:flex;gap:7px;align-items:center;font:500 .72rem var(--mono);padding:6px 11px;border-radius:99px;background:color-mix(in srgb,var(--surface) 85%,transparent);border:1px solid var(--line);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:var(--shadow);color:var(--fg)}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.c1{top:4%;left:0}.c2{top:48%;right:0}.c3{bottom:2%;left:10%}
+.ticker{border-block:1px solid var(--line);overflow:hidden;background:var(--band);white-space:nowrap}
+.ticker .tk{display:inline-flex;animation:tick 38s linear infinite}
+.ticker span{padding:14px 0 14px 34px;font:500 .78rem var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.ticker span::before{content:"\25C6";color:var(--gold);margin-right:34px}
+@keyframes tick{to{transform:translateX(-50%)}}
+.rel{position:relative;overflow:hidden}
+.rel .w{position:relative;z-index:1}
+.bact{position:absolute;right:-20px;top:24px;width:330px;opacity:.6;pointer-events:none}
+@media (max-width:900px){.bact{display:none}}
+.inv{--bg:#06110d;--band:#0a1914;--surface:#0f221b;--line:#1d3a2c;--fg:#e6f3ec;--muted:#93ada1;--accent:#3ecf9c;--accent2:#9af0d0;--accent-ink:#03130c;--gold:#e8b84a;--glow:rgba(62,207,156,.2);--shadow:0 18px 50px rgba(0,0,0,.45);color-scheme:dark;color:var(--fg);background:radial-gradient(60% 80% at 88% 0%,rgba(62,207,156,.22),transparent 70%),radial-gradient(40% 60% at 0% 100%,rgba(232,184,74,.10),transparent 70%),#06110d}
+.stepinfo{display:flex;gap:20px;align-items:center}
+.sa{flex:none;width:112px}
+.sa svg{width:100%;height:auto;display:block;overflow:visible}
+@media (max-width:520px){.sa{width:76px}.stepinfo{gap:14px}}
+footer{padding-block:36px;border-top:1px solid var(--line);color:var(--muted);font-size:.85rem}
+@media (max-width:520px){.founder{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){.float,.pulse,.ticker .tk{animation:none}.bar i,.btn,.card,.stat{transition:none}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="w">
+    <nav>
+      <div class="brand">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 27C5 14 13 6 27 5c0 13-7 21-22 22Z" fill="var(--accent)"/><path d="M5 27 21 11" stroke="var(--bg)" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <span>Phyto<span style="color:var(--accent)">ra</span></span>
+      </div>
+      <div class="links"><a href="#problem">Problem</a><a href="#demo">Demo</a><a href="#market">Market</a><a href="#model">Model</a><a href="#roadmap">Roadmap</a><a href="#team">Founder</a></div>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section class="hero">
+  <div class="w herogrid">
+    <div>
+      <span class="label">E-Cell IIT Madras · Startup BootCamp 2027</span>
+      <h1>Plant chemistry in.<br><span class="grad">Ranked drug leads</span> out.</h1>
+      <p class="lead">Phytora uses AI and molecular docking to screen plant-derived compounds against resistant bacteria on a computer, so lab time goes only to the candidates most likely to work.</p>
+      <div class="tags"><span class="tag">Healthcare, AI and Deep Tech</span><span class="tag">Idea / Validation stage</span><span class="tag">Working pipeline</span></div>
+      <div class="btns"><a class="btn" href="#demo">Try the ranking demo</a><a class="btn ghost" href="#problem">Why it matters</a></div>
+    </div>
+    <div class="art" aria-hidden="true">
+      <span class="chip c1">ADMET</span><span class="chip c2">Docking</span><span class="chip c3">Target prediction</span>
+      <svg viewBox="0 0 400 400" class="float">
+        <defs>
+          <linearGradient id="lf" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="var(--accent)" stop-opacity=".05"/><stop offset="1" stop-color="var(--accent)" stop-opacity=".38"/></linearGradient>
+          <radialGradient id="nd"><stop offset="0" stop-color="var(--accent2)"/><stop offset="1" stop-color="var(--accent)"/></radialGradient>
+          <radialGradient id="ng"><stop offset="0" stop-color="#f6dc8d"/><stop offset="1" stop-color="var(--gold)"/></radialGradient>
+        </defs>
+        <path d="M40 370C30 200 150 60 370 30c10 190-110 320-330 340Z" fill="url(#lf)" stroke="var(--accent)" stroke-opacity=".5" stroke-width="1.5"/>
+        <path d="M40 370 370 30M120 290l10-70M170 245l20-85M225 195l30-70M95 320l-35-30M150 270l-50-20M205 225l-70-10M265 175l-45-5" stroke="var(--accent)" stroke-opacity=".35" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+        <g stroke="var(--accent2)" stroke-width="3" stroke-linecap="round" fill="none" opacity=".9">
+          <path d="M150 100 210.6 135 210.6 205 150 240 89.4 205 89.4 135Z"/>
+          <path d="M271.2 100 331.8 135 331.8 205 271.2 240 210.6 205 210.6 135Z"/>
+          <path d="M150 100V48M89.4 205 40 236M331.8 135 372 88M271.2 240V310"/>
+        </g>
+        <g fill="url(#nd)">
+          <circle cx="150" cy="100" r="8"/><circle cx="210.6" cy="135" r="8"/><circle cx="210.6" cy="205" r="8"/><circle cx="150" cy="240" r="8"/><circle cx="89.4" cy="205" r="8"/><circle cx="89.4" cy="135" r="8"/>
+          <circle cx="271.2" cy="100" r="8"/><circle cx="331.8" cy="135" r="8"/><circle cx="331.8" cy="205" r="8"/><circle cx="271.2" cy="240" r="8"/>
+        </g>
+        <g fill="url(#ng)">
+          <circle class="pulse" cx="150" cy="48" r="11"/><circle class="pulse d2" cx="40" cy="236" r="11"/><circle class="pulse d3" cx="372" cy="88" r="11"/><circle class="pulse d4" cx="271.2" cy="310" r="11"/>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<div class="ticker" aria-hidden="true"><div class="tk"><span>PubChem retrieval</span><span>Drug-likeness</span><span>ADMET</span><span>Toxicity</span><span>Target prediction</span><span>Molecular docking</span><span>Explainable ranking</span><span>Wet-lab ready</span><span>PubChem retrieval</span><span>Drug-likeness</span><span>ADMET</span><span>Toxicity</span><span>Target prediction</span><span>Molecular docking</span><span>Explainable ranking</span><span>Wet-lab ready</span></div></div>
+
+<section id="problem" class="band rel">
+  <svg class="bact" viewBox="0 0 340 260" aria-hidden="true">
+    <g fill="var(--glow)" stroke="var(--gold)" stroke-width="2">
+      <rect x="150" y="40" width="130" height="46" rx="23" transform="rotate(-24 215 63)"/>
+      <rect x="30" y="120" width="112" height="40" rx="20" transform="rotate(18 86 140)"/>
+      <rect x="190" y="150" width="120" height="42" rx="21" transform="rotate(-8 250 171)"/>
+      <rect x="95" y="8" width="70" height="30" rx="15" transform="rotate(30 130 23)"/>
+    </g>
+    <g fill="var(--gold)" opacity=".55">
+      <circle cx="190" cy="62" r="3"/><circle cx="215" cy="52" r="3"/><circle cx="240" cy="44" r="3"/><circle cx="60" cy="140" r="3"/><circle cx="86" cy="146" r="3"/><circle cx="112" cy="152" r="3"/><circle cx="225" cy="171" r="3"/><circle cx="255" cy="168" r="3"/><circle cx="285" cy="165" r="3"/><circle cx="125" cy="22" r="3"/>
+      <circle cx="300" cy="60" r="5"/><circle cx="20" cy="70" r="4"/><circle cx="170" cy="215" r="6"/><circle cx="320" cy="120" r="3"/>
+    </g>
+  </svg>
+  <div class="w">
+    <span class="label">The problem</span>
+    <h2>Resistant infections are outpacing our drugs</h2>
+    <div class="stats">
+      <div class="stat"><div class="n">1.14M</div><p>deaths directly attributable to bacterial antimicrobial resistance in 2021</p></div>
+      <div class="stat"><div class="n">39M</div><p>AMR-attributable deaths projected between 2025 and 2050</p></div>
+    </div>
+    <p class="src">Source: GRAM Collaborators, The Lancet (2024)</p>
+    <div class="cols">
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0ZM12 9v4M12 17h.01"/></svg></div><h3>Few new antibiotic classes</h3><p>Very few new classes of antibiotics reach patients.</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><h3>Slow, costly screening</h3><p>Wet-lab testing of natural products cannot keep up with the number of candidates.</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21c0-9 5-15 15-16 0 9-5 15-15 16ZM5 21 15 11"/></svg></div><h3>Plants left unscreened</h3><p>Plant biodiversity and traditional knowledge remain under-screened by modern computational tools.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="demo">
+  <div class="w">
+    <span class="label">How it works</span>
+    <h2>A five-step in-silico pipeline</h2>
+    <p class="muted">Select a step, or run the example. At the last step, change what matters to you and watch the shortlist reorder. Every rank can be opened to see the evidence behind it.</p>
+    <div class="demo">
+      <div class="steps" role="tablist" aria-label="Pipeline steps" id="steps"></div>
+      <div class="stepinfo" id="stepinfo" aria-live="polite"></div>
+      <div class="grid">
+        <div>
+          <h3 style="margin-bottom:14px">What matters to you</h3>
+          <div class="ctrl"><label for="w-dock"><span>Docking strength</span><span class="mono" id="v-dock"></span></label><input type="range" id="w-dock" min="0" max="100" value="35"></div>
+          <div class="ctrl"><label for="w-admet"><span>Drug-likeness and ADMET</span><span class="mono" id="v-admet"></span></label><input type="range" id="w-admet" min="0" max="100" value="25"></div>
+          <div class="ctrl"><label for="w-target"><span>Target relevance</span><span class="mono" id="v-target"></span></label><input type="range" id="w-target" min="0" max="100" value="25"></div>
+          <div class="ctrl"><label for="w-safety"><span>Low toxicity</span><span class="mono" id="v-safety"></span></label><input type="range" id="w-safety" min="0" max="100" value="15"></div>
+          <button class="btn ghost" id="run" type="button" style="margin-top:6px">Run example screen</button>
+        </div>
+        <div>
+          <h3 style="margin-bottom:14px">Phytora Rank</h3>
+          <div class="rows" id="rows"></div>
+        </div>
+      </div>
+      <p class="note">Example data. The compound scores here are illustrative placeholders to show how ranking and evidence work. They are not Phytora results. Results so far are computational and not yet validated in a wet lab.</p>
+    </div>
+  </div>
+</section>
+
+<section id="status" class="band">
+  <div class="w">
+    <span class="label">Where we are</span>
+    <h2>Idea stage, with a working pipeline behind it</h2>
+    <div class="stats">
+      <div class="stat"><div class="n">531+</div><p>Zingiber officinale (ginger) phytochemicals screened</p></div>
+      <div class="stat"><div class="n">3</div><p>lead compounds prioritised: genistein, zingerol, geranial</p></div>
+      <div class="stat"><div class="n">5</div><p>cheminformatics tools combined in one workflow</p></div>
+    </div>
+    <div class="cols">
+      <div class="card"><h3>Built so far</h3><p>A browser tool for PubChem retrieval and drug-likeness scoring, plus an ADMET, target prediction and docking workflow, built during a computational drug discovery internship.</p></div>
+      <div class="card"><h3>What's next</h3><p>The pipeline is proven on anti-cancer leads. Next it is retargeted to antibacterial proteins and validated in the wet lab.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="market" class="inv">
+  <div class="w">
+    <span class="label">Market</span>
+    <h2>Where three growing markets meet</h2>
+    <div class="stats">
+      <div class="stat"><div class="n">$2.3B</div><p>AI in drug discovery, estimated 2025, projected $13.8B by 2033</p>
+        <div class="gr"><div>2025<span class="b"><i style="width:17%"></i></span></div><div>2033<span class="b"><i class="hi" style="width:100%"></i></span></div></div></div>
+      <div class="stat"><div class="n">$9.7B</div><p>Antibiotic resistance treatment, estimated 2025, projected $14.3B by 2033</p>
+        <div class="gr"><div>2025<span class="b"><i style="width:68%"></i></span></div><div>2033<span class="b"><i class="hi" style="width:100%"></i></span></div></div></div>
+      <div class="stat"><div class="n">$38.8B</div><p>India nutraceuticals, estimated 2025, projected $85B by 2033</p>
+        <div class="gr"><div>2025<span class="b"><i style="width:46%"></i></span></div><div>2033<span class="b"><i class="hi" style="width:100%"></i></span></div></div></div>
+    </div>
+    <p class="src">Source: Grand View Research market estimates. Bars are scaled within each market. Figures differ between research firms and describe whole markets, not Phytora's share.</p>
+    <div class="cols">
+      <div class="card"><h3>Herbal and nutraceutical firms</h3><p>Need evidence on which plant compounds are worth developing. Buy screening projects.</p></div>
+      <div class="card"><h3>Biotech startups and CROs</h3><p>Need fast, cheap hit lists before wet-lab spend. Buy projects and subscriptions.</p></div>
+      <div class="card"><h3>Academic and research labs</h3><p>Lack in-house computational screening pipelines. Buy academic-tier access.</p></div>
+    </div>
+    <p style="margin-top:22px"><strong>Beachhead:</strong> <span class="muted">Indian academic labs and herbal companies, then global biotech.</span></p>
+  </div>
+</section>
+
+<section id="model" class="band">
+  <div class="w">
+    <span class="label">Business model</span>
+    <h2>Three revenue streams, one platform</h2>
+    <div class="stages">
+      <div class="stage now"><span class="when">NOW</span><h3>Screening as a service</h3><p>Per-project fees for screening a customer's plant-compound library.</p></div>
+      <div class="stage"><span class="when">NEXT</span><h3>Platform subscription</h3><p>Academic and industry tiers for self-serve screening dashboards.</p></div>
+      <div class="stage"><span class="when">LATER</span><h3>Lead licensing</h3><p>Milestones and royalties on validated leads co-developed with partners.</p></div>
+    </div>
+    <p class="flow"><b>Services</b> fund the platform. The <b>platform</b> builds the data. The <b>data</b> feeds licensing.</p>
+  </div>
+</section>
+
+<section id="roadmap">
+  <div class="w">
+    <span class="label">Roadmap</span>
+    <h2>The first 12 months</h2>
+    <ol class="road">
+      <li><span class="m">Months 0-2</span><h3>Retarget</h3><p>Build an antibacterial target panel focused on resistant pathogens.</p></li>
+      <li><span class="m">Months 2-5</span><h3>Build the MVP</h3><p>Turn the browser tool into a web platform.</p></li>
+      <li><span class="m">Months 5-8</span><h3>Validate</h3><p>Wet-lab testing of top-ranked leads with an academic partner.</p></li>
+      <li><span class="m">Months 8-12</span><h3>Pilot</h3><p>Run 2-3 pilot projects and apply for incubation.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section id="team" class="band">
+  <div class="w">
+    <span class="label">Founder</span>
+    <div class="founder">
+      <div class="avatar" aria-hidden="true">PN</div>
+      <div>
+        <h2 style="margin-bottom:8px">Prataya Nayak</h2>
+        <p class="muted" style="margin:0">B.Sc. Microbiology, St. Xavier's College (Autonomous), Kolkata. Works in bioinformatics, structural biology and computational drug discovery, with research experience in biotechnology and environmental microbiology.</p>
+      </div>
+    </div>
+    <h3 style="margin-top:34px">From the BootCamp, Phytora seeks</h3>
+    <div class="ask">
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>A biotech or health-tech mentor</div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>A wet-lab partner for validation</div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>Pilot customers and investor introductions</div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>A pathway into incubation</div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="w">Phytora · Healthcare, AI and Deep Tech · E-Cell IIT Madras Startup BootCamp 2027. Results so far are computational, not yet wet-lab validated. Time and cost advantages are design goals, not measured results.</div>
+</footer>
+
+<script>
+(function(){
+  var STEPS=[
+    {t:"Curate",d:"Build plant-compound libraries from public databases such as PubChem. The first library is ginger, with 531+ phytochemicals, and the approach extends to other medicinal plants."},
+    {t:"Profile",d:"Predict drug-likeness, ADMET (absorption, distribution, metabolism, excretion, toxicity) and toxicity for every compound before any reagent is used."},
+    {t:"Predict targets",d:"Map each compound to the protein targets it is most likely to act on."},
+    {t:"Dock",d:"Run molecular docking against bacterial targets to estimate how well each compound fits."},
+    {t:"Rank and report",d:"Combine the evidence into one explainable shortlist for wet-lab partners. Adjust the weights to see how priorities change the order."}
+  ];
+  var SCENES=[
+    '<svg viewBox="0 0 120 90"><g fill="none" stroke="var(--accent)" stroke-width="2.5"><ellipse cx="82" cy="24" rx="24" ry="8"/><path d="M58 24v38c0 4.5 10.7 8 24 8s24-3.5 24-8V24M58 43c0 4.5 10.7 8 24 8s24-3.5 24-8"/></g><path d="M10 78C10 48 26 30 50 28c0 28-16 46-40 50Z" fill="var(--glow)" stroke="var(--gold)" stroke-width="2.5"/></svg>',
+    '<svg viewBox="0 0 120 90"><path d="M30 20 46 29 46 47 30 56 14 47 14 29Z" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/><g stroke="var(--gold)" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M64 22l5 5 9-10M64 46l5 5 9-10M64 70l5 5 9-10"/></g><g stroke="var(--muted)" stroke-width="3" stroke-linecap="round"><path d="M88 22h22M88 46h22M88 70h22"/></g></svg>',
+    '<svg viewBox="0 0 120 90"><g stroke="var(--accent)" stroke-width="2" opacity=".7"><path d="M60 45V10M60 45 94 27M60 45 94 63M60 45V80M60 45 26 63M60 45 26 27"/></g><circle cx="60" cy="45" r="10" fill="var(--gold)"/><g fill="var(--accent)"><circle cx="60" cy="10" r="6"/><circle cx="94" cy="27" r="6"/><circle cx="94" cy="63" r="6"/><circle cx="60" cy="80" r="6"/><circle cx="26" cy="63" r="6"/><circle cx="26" cy="27" r="6"/></g></svg>',
+    '<svg viewBox="0 0 120 90"><path d="M10 74C0 42 20 14 48 16c10 1 14 6 18 14 4-8 12-14 26-12 20 4 26 34 14 56Z" fill="var(--glow)" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/><path d="M66 36 75 41 75 52 66 57 57 52 57 41Z" fill="none" stroke="var(--gold)" stroke-width="3" stroke-linejoin="round"/><circle cx="66" cy="36" r="3.5" fill="var(--gold)"/><circle cx="57" cy="52" r="3.5" fill="var(--gold)"/></svg>',
+    '<svg viewBox="0 0 120 90"><rect x="8" y="12" width="104" height="11" rx="5.5" fill="var(--gold)"/><g fill="var(--accent)"><rect x="8" y="30" width="86" height="11" rx="5.5" opacity=".9"/><rect x="8" y="48" width="66" height="11" rx="5.5" opacity=".75"/><rect x="8" y="66" width="46" height="11" rx="5.5" opacity=".6"/></g></svg>'
+  ];
+  var KEYS=["dock","admet","target","safety"];
+  var NAMES={dock:"Docking",admet:"ADMET",target:"Target fit",safety:"Safety"};
+  var DATA=[
+    {n:"Genistein",lead:1,dock:.90,admet:.80,target:.84,safety:.78},
+    {n:"Zingerol",lead:1,dock:.84,admet:.88,target:.78,safety:.86},
+    {n:"Geranial",lead:1,dock:.76,admet:.82,target:.88,safety:.74},
+    {n:"6-Gingerol",dock:.80,admet:.72,target:.70,safety:.90},
+    {n:"6-Shogaol",dock:.86,admet:.64,target:.74,safety:.62},
+    {n:"Zingiberene",dock:.62,admet:.70,target:.60,safety:.88}
+  ];
+  var stepsEl=document.getElementById("steps"),info=document.getElementById("stepinfo"),rowsEl=document.getElementById("rows");
+  var timer=null,open={};
+
+  function showStep(i){
+    Array.prototype.forEach.call(stepsEl.children,function(b,k){b.setAttribute("aria-selected",k===i?"true":"false")});
+    info.innerHTML='<div class="sa">'+SCENES[i]+'</div><div><h3>'+(i+1)+". "+STEPS[i].t+"</h3><p>"+STEPS[i].d+"</p></div>";
+  }
+  STEPS.forEach(function(s,i){
+    var b=document.createElement("button");b.type="button";b.className="step";b.setAttribute("role","tab");
+    b.innerHTML="<b>"+(i+1)+"</b>"+s.t;b.addEventListener("click",function(){stop();showStep(i)});stepsEl.appendChild(b);
+  });
+  function stop(){if(timer){clearInterval(timer);timer=null}}
+  document.getElementById("run").addEventListener("click",function(){
+    stop();var i=0;showStep(0);
+    timer=setInterval(function(){i++;if(i>=STEPS.length){stop();return}showStep(i)},1100);
+  });
+
+  var rowEls=DATA.map(function(c,idx){
+    var wrap=document.createElement("div");wrap.className="row"+(c.lead?" lead":"");
+    var btn=document.createElement("button");btn.type="button";btn.setAttribute("aria-expanded","false");
+    btn.innerHTML='<span class="rk"></span><span class="nm"></span><span class="bar"><i></i></span><span class="sc"></span>';
+    var why=document.createElement("div");why.className="why";why.hidden=true;
+    why.innerHTML=KEYS.map(function(k){return '<div><span>'+NAMES[k]+'</span><span class="bar"><i data-k="'+k+'"></i></span><span class="mono" data-v="'+k+'"></span></div>'}).join("");
+    btn.addEventListener("click",function(){
+      open[idx]=!open[idx];why.hidden=!open[idx];btn.setAttribute("aria-expanded",open[idx]?"true":"false");
+    });
+    wrap.appendChild(btn);wrap.appendChild(why);
+    btn.querySelector(".nm").textContent=c.n+(c.lead?" ★":"");
+    KEYS.forEach(function(k){why.querySelector('[data-k="'+k+'"]').style.width=(c[k]*100)+"%";why.querySelector('[data-v="'+k+'"]').textContent=c[k].toFixed(2)});
+    return wrap;
+  });
+
+  function render(){
+    var w={},sum=0;
+    KEYS.forEach(function(k){w[k]=+document.getElementById("w-"+k).value;sum+=w[k]});
+    KEYS.forEach(function(k){document.getElementById("v-"+k).textContent=sum?Math.round(w[k]/sum*100)+"%":"25%"});
+    var scored=DATA.map(function(c,i){
+      var s=0;KEYS.forEach(function(k){s+=c[k]*(sum?w[k]/sum:.25)});
+      return {i:i,s:s};
+    }).sort(function(a,b){return b.s-a.s});
+    scored.forEach(function(o,rank){
+      var el=rowEls[o.i];
+      el.querySelector(".rk").textContent=rank+1;
+      el.querySelector(".sc").textContent=o.s.toFixed(2);
+      el.querySelector(".bar i").style.width=(o.s*100)+"%";
+      rowsEl.appendChild(el);
+    });
+  }
+  KEYS.forEach(function(k){document.getElementById("w-"+k).addEventListener("input",render)});
+  showStep(4);render();
+})();
+</script>
+</body>
+</html>
